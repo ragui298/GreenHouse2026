@@ -1,8 +1,9 @@
 import { HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { TimeoutError, catchError, throwError, timeout } from 'rxjs';
+import { Observable, TimeoutError, catchError, switchMap, throwError, timeout } from 'rxjs';
 import { AuthService } from '../services/auth.service';
+import { ServidorService } from '../services/servidor.service';
 
 // Sin un límite, si el backend se queda "colgado" (ej. una conexión vieja
 // contra la base que nunca responde en vez de fallar) la pantalla se queda
@@ -32,7 +33,7 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
     ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
     : req;
 
-  return next(authReq).pipe(
+  const enviar = (): Observable<any> => next(authReq).pipe(
     timeout(TIMEOUT_MS),
     catchError((error) => {
       if (error instanceof TimeoutError) {
@@ -46,6 +47,26 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
         router.navigate(['/login']);
       }
       return throwError(() => error);
+    })
+  );
+
+  // Si el servidor estaba dormido, las consultas (GET) se repiten solas una
+  // vez cuando despierta, mientras la pantalla muestra el aviso. Los POST/PUT
+  // no se repiten: si el primero sí llegó, repetirlo podría duplicar una
+  // transacción.
+  const esConsulta = req.method === 'GET' && !req.url.endsWith('/salud');
+  if (!esConsulta) {
+    return enviar();
+  }
+  const servidor = inject(ServidorService);
+  return enviar().pipe(
+    catchError((error) => {
+      if (!ServidorService.esErrorDeConexion(error)) {
+        return throwError(() => error);
+      }
+      return servidor.esperar().pipe(
+        switchMap((listo) => (listo ? enviar() : throwError(() => error)))
+      );
     })
   );
 };

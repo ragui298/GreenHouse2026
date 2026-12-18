@@ -151,3 +151,30 @@
   color: var(--color-primary);
   text-decoration: underline;
 }
+
+.aviso-servidor {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(232, 163, 61, 0.1);
+  border: 1px solid rgba(232, 163, 61, 0.35);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  font-size: 13.5px;
+}
+
+.spinner {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(232, 163, 61, 0.35);
+  border-top-color: rgb(232, 163, 61);
+  border-radius: 50%;
+  animation: girar 0.9s linear infinite;
+}
+
+@keyframes girar {
+  to { transform: rotate(360deg); }
+}

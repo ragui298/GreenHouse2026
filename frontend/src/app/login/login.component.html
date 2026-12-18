@@ -56,12 +56,19 @@
         </div>
       </div>
 
+      @if (servidor.estado() === 'despertando') {
+        <p class="aviso-servidor" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+          Iniciando el sistema, puede tardar hasta 2 minutos. No cierres la página.
+        </p>
+      }
+
       @if (error()) {
         <p class="error-message" role="alert">{{ error() }}</p>
       }
 
       <button type="submit" class="btn-primary" [disabled]="cargando()">
-        {{ cargando() ? 'Ingresando…' : 'Ingresar' }}
+        {{ cargando() ? (servidor.estado() === 'despertando' ? 'Esperando al servidor…' : 'Ingresando…') : 'Ingresar' }}
       </button>
 
       <a routerLink="/forgot-password" class="forgot-link">¿Olvidaste tu contraseña?</a>
