@@ -24,6 +24,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 14
     steps:
+      # Si cron-job.org deshabilitó el keep-alive por fallos, lo vuelve a
+      # habilitar (es idempotente: si ya está habilitado no cambia nada).
+      # La clave se crea en cron-job.org > Configuración > Claves API y se
+      # guarda en el secreto CRONJOB_API_KEY del repositorio.
+      - name: Rehabilitar el keep-alive de cron-job.org
+        if: ${{ always() }}
+        env:
+          CRONJOB_API_KEY: ${{ secrets.CRONJOB_API_KEY }}
+        run: |
+          if [ -z "$CRONJOB_API_KEY" ]; then echo "Sin secreto CRONJOB_API_KEY, se omite"; exit 0; fi
+          codigo=$(curl -s -o /dev/null -w "%{http_code}" -X PATCH \
+            -H "Authorization: Bearer $CRONJOB_API_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{"job":{"enabled":true}}' \
+            https://api.cron-job.org/jobs/8432326)
+          echo "cron-job.org: HTTP $codigo"
+
       - name: Llamar a /api/salud hasta que responda
         run: |
           for intento in 1 2 3; do
