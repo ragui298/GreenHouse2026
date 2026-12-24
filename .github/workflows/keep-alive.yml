@@ -1,0 +1,36 @@
+# Mantiene despierto el backend de Render (plan gratuito).
+#
+# El keep-alive de cron-job.org no logra despertar a Render cuando ya se
+# durmió (Render le responde 503 al instante) y, tras varios fallos seguidos,
+# cron-job.org lo deshabilita solo: así pasó el 18/12 y el 24/12/2026 y el
+# sistema tardaba ~3 min en entrar. Este respaldo sí despierta a Render porque
+# espera hasta 4 min a que termine de arrancar, y no se deshabilita por fallos.
+#
+# Nota: GitHub ejecuta los horarios solo en la rama por defecto (main), puede
+# atrasarlos unos minutos, y los pausa si el repo pasa 60 días sin actividad.
+name: Keep-alive backend
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: keep-alive
+  cancel-in-progress: false
+
+jobs:
+  despertar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - name: Llamar a /api/salud hasta que responda
+        run: |
+          for intento in 1 2 3; do
+            codigo=$(curl -s -o /dev/null -m 240 -w "%{http_code}" https://greenhouse2026-b.onrender.com/api/salud || true)
+            echo "Intento $intento: HTTP $codigo"
+            if [ "$codigo" = "200" ]; then exit 0; fi
+            sleep 20
+          done
+          echo "El backend no respondió"
+          exit 1
